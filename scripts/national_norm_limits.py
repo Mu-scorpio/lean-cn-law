@@ -15,7 +15,7 @@ from pathlib import Path
 import national_norm_review as review
 import numeric_rule_trace as numeric
 from china_law_mirror import PINNED_COMMIT
-from compile_national_norms import format_norm_expr, render_statute_norms
+from compile_national_norms import NUMERIC_SIGNAL_RE, format_norm_expr, render_statute_norms
 from national_norm_extract import art_key, norm_ws, para_full_text, validate_norm
 from parsers import ITEM_RE, parse_cn_numeral
 
@@ -173,9 +173,20 @@ def catalog_key(row):
 
 
 def catalog_links(records, rules):
+    # 8d938deba introduced both scope export and whitespace-normalized quotes.
+    # The compiler writes a single generation per batch, including empty scopes.
+    records = list(records)
+    formats = {"scope" in record["rule"] for record in records}
+    if len(formats) > 1:
+        raise ValueError("mixed catalog export formats")
+    normalize_quotes = True in formats
     by_key = defaultdict(list)
+    expected = set()
     for location, rank, rule in rules:
         by_key[catalog_key(rule)].append((location, rank, rule["scope"]))
+        quote = norm_ws(rule["quote"]) if normalize_quotes else rule["quote"]
+        if rule["kind"] == "penalty" or NUMERIC_SIGNAL_RE.search(rule["amt"] + quote):
+            expected.add((location, rank))
     result = {}
     for record in records:
         entry = record["rule"]
@@ -192,6 +203,12 @@ def catalog_links(records, rules):
             "lines": record["catalog_lines"],
             "includes_scope": "scope" in entry,
         }
+    if result.keys() != expected:
+        missing = sorted(expected - result.keys())
+        extra = sorted(result.keys() - expected)
+        raise ValueError(
+            f"catalog membership mismatch: missing={missing[:1]}, extra={extra[:1]}"
+        )
     return result
 
 

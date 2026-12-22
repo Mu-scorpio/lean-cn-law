@@ -33,6 +33,8 @@ PY
 
 ## 可核对的边界
 
+工具还会从全部规则反查目录。罚则必须入选，其他规则按金额和引文中的数值信号筛选。[旧目录](https://github.com/lean-cn-law/lean-cn-law/blob/1c6b5c83afadd8304f5185c3c7bc8c958fc67050/scripts/compile_national_norms.py#L485-L486)没有 `scope`，直接使用原引文。[新版编译器](../../scripts/compile_national_norms.py)输出 `scope`，即使为空也保留该字段，并在筛选前去除引文中的空白。同批混用两种格式、缺少应收规则或多收其他规则均会报错，即使总行数相同。
+
 以[主干快照](https://github.com/lean-cn-law/lean-cn-law/tree/00454c4fa1791b3aa09af8c66c9bd26da5283b9d)为例：
 
 - 刑法第 140 条第一款在目录第 5819 行，同时命中数额和引文两处上限。生态环境法典第 1242 条第一款第二条规则的主体命中上限，末部法名可与同条规则的引文对照。

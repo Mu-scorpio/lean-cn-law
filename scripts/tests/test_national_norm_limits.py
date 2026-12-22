@@ -117,7 +117,7 @@ class LimitTests(unittest.TestCase):
     def test_numeric_link_requires_unique_matching_content(self):
         n = rule(scope="甲地")
         old = {k: v for k, v in n.items() if k != "scope"}
-        rows = [("file", 1, rule(cond=["另一条件"])), ("file", 2, n)]
+        rows = [("file", 1, rule(kind="definition", cond=["另一条件"])), ("file", 2, n)]
         records = [{"rule": old, "catalog_lines": [19]}]
         self.assertEqual(
             limits.catalog_links(records, rows),
@@ -129,9 +129,40 @@ class LimitTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             limits.catalog_links(records, rows)
         records[0]["rule"] = n
+        records.append({"rule": rows[2][2], "catalog_lines": [20]})
         self.assertEqual(
             limits.catalog_links(records, rows)[("file", 2)]["lines"], [19]
         )
+
+    def test_catalog_rejects_equal_count_substitution(self):
+        penalty = rule()
+        numeric = rule(kind="permission", amt="五年")
+        unrelated = rule(kind="definition", what="术语定义")
+        rows = [("file", 1, penalty), ("file", 2, numeric), ("file", 3, unrelated)]
+        for exported in ([penalty, numeric], [unrelated, numeric], [penalty, unrelated]):
+            records = [
+                {"rule": n, "catalog_lines": [i]} for i, n in enumerate(exported, 1)
+            ]
+            if unrelated in exported:
+                with self.assertRaisesRegex(ValueError, "catalog membership"):
+                    limits.catalog_links(records, rows)
+            else:
+                self.assertEqual(len(limits.catalog_links(records, rows)), 2)
+
+    def test_catalog_quote_whitespace_uses_export_generation(self):
+        rows = [
+            ("file", 1, rule()),
+            ("file", 2, rule(kind="permission", quote="期限为五 年。")),
+        ]
+        old = {k: v for k, v in rows[0][2].items() if k != "scope"}
+        legacy = [{"rule": old, "catalog_lines": [1]}]
+        current = [{"rule": n, "catalog_lines": [i]} for _, i, n in rows]
+        self.assertEqual(len(limits.catalog_links(legacy, rows)), 1)
+        self.assertEqual(len(limits.catalog_links(current, rows)), 2)
+        with self.assertRaisesRegex(ValueError, "catalog membership"):
+            limits.catalog_links(current[:1], rows)
+        with self.assertRaisesRegex(ValueError, "mixed"):
+            limits.catalog_links(legacy + current[1:], rows)
 
     def test_generated_item_round_trip_and_stale_membership(self):
         meta = {
