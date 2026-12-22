@@ -1,7 +1,7 @@
 """按固定镜像核对全国规范库中达到旧抽取上限的字段，只读输出 JSON。
 
 python scripts/national_norm_limits.py --mirror /path/to/china-law
-见 national_norm_limits.md。长度相等和前六项吻合都不能证明历史截断。
+见 docs/tooling/national-norm-limits.md。长度相等和前六项吻合都不能证明历史截断。
 """
 
 import argparse
